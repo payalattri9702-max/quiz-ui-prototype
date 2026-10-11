@@ -1,69 +1,181 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { IncompleteAnswersModal } from "@/src/components/IncompleteAnswersModal";
+import { NoiseButton } from "@/src/components/NoiseButton";
+import { QuestionCard } from "@/src/components/QuestionCard";
+import { ResultsDashboard } from "@/src/components/ResultsDashboard";
+import { BackgroundBeams } from "@/src/components/ui/background-beams";
+import { BackgroundRippleEffect } from "@/src/components/ui/background-ripple-effect";
+import { Timeline } from "@/src/components/ui/timeline";
+import {
+  assessmentQuestions,
+  CATEGORY_LABELS,
+  type AssessmentAnswers,
+  type QuestionCategory,
+} from "@/src/data/questions";
+
+type AppView = "home" | "timeline" | "results";
+
+const CATEGORY_ORDER: QuestionCategory[] = [
+  "income",
+  "spending",
+  "savings",
+  "debt",
+  "credit_history",
+];
 
 export default function Home() {
+  const [view, setView] = useState<AppView>("home");
+  const [answers, setAnswers] = useState<AssessmentAnswers>({});
+  const [showIncompleteModal, setShowIncompleteModal] = useState(false);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [view]);
+
+  const answeredCount = Object.keys(answers).length;
+  const missedCount = assessmentQuestions.length - answeredCount;
+
+  const timelineData = useMemo(
+    () =>
+      CATEGORY_ORDER.map((category) => ({
+        title: CATEGORY_LABELS[category].toUpperCase(),
+        content: (
+          <div className="space-y-5">
+            {assessmentQuestions
+              .filter((question) => question.category === category)
+              .map((question) => (
+                <div
+                  key={question.id}
+                  id={`question-${question.id}`}
+                  className="pointer-events-auto scroll-mt-28 rounded-2xl transition-colors duration-500"
+                >
+                  <QuestionCard
+                    question={question}
+                    answers={answers}
+                    setAnswers={setAnswers}
+                  />
+                </div>
+              ))}
+          </div>
+        ),
+      })),
+    [answers],
+  );
+
+  function handleCalculateScore() {
+    if (Object.keys(answers).length < assessmentQuestions.length) {
+      setShowIncompleteModal(true);
+      return;
+    }
+
+    setView("results");
+  }
+
+  function handleGoBack() {
+    setShowIncompleteModal(false);
+
+    const firstMissing = assessmentQuestions.find((question) => {
+      const value = answers[question.code];
+      return value === undefined || value === "";
+    });
+
+    if (!firstMissing) {
+      return;
+    }
+
+    window.setTimeout(() => {
+      const element = document.getElementById(`question-${firstMissing.id}`);
+      if (!element) {
+        return;
+      }
+
+      const rect = element.getBoundingClientRect();
+      const targetY =
+        window.scrollY + rect.top - window.innerHeight / 2 + rect.height / 2;
+      window.scrollTo({ top: Math.max(0, targetY), behavior: "smooth" });
+      element.style.backgroundColor = "rgba(99, 102, 241, 0.16)";
+      window.setTimeout(() => {
+        element.style.backgroundColor = "transparent";
+      }, 1600);
+    }, 200);
+  }
+
+  function handleCalculateAnyway() {
+    setShowIncompleteModal(false);
+    setView("results");
+  }
+
+  function handleRetake() {
+    setAnswers({});
+    setView("home");
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <div className="relative min-h-screen bg-neutral-950 text-zinc-50 overflow-x-hidden">
+      {view !== "results" && <BackgroundRippleEffect cellSize={56} />}
+
+      <div className="pointer-events-none relative z-10">
+        {view === "home" ? (
+          <section className="flex min-h-screen flex-col items-center justify-center px-6 py-24 text-center">
+            <p className="text-sm font-semibold tracking-widest text-zinc-50">
+              FEDIBLE
+            </p>
+            <h1 className="mt-6 max-w-3xl text-4xl font-semibold tracking-tight text-balance sm:text-6xl">
+              A clear read on your financial health
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-7 text-zinc-400 sm:text-lg">
+              Forty questions across income, spending, savings, debt, and
+              credit. Scroll through the timeline and get a Feditscore out of
+              1,000.
+            </p>
+            <NoiseButton
+              onClick={() => setView("timeline")}
+              className="mt-10"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+              Start
+            </NoiseButton>
+          </section>
+        ) : null}
+
+        {view === "timeline" ? (
+          <div className="pb-24">
+            <Timeline
+              data={timelineData}
+              title="Your financial timeline"
+              description="Five categories. Forty questions. Answer what you can, then calculate your Feditscore."
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <div className="mx-auto flex max-w-3xl flex-col items-center px-6 mt-10">
+              <p className="text-sm text-zinc-500">
+                {answeredCount} / {assessmentQuestions.length} answered
+              </p>
+              <NoiseButton onClick={handleCalculateScore} className="mt-4">
+                Calculate Score
+              </NoiseButton>
+            </div>
+          </div>
+        ) : null}
+
+        {view === "results" ? (
+          <div className="pointer-events-auto relative min-h-screen">
+            <BackgroundBeams />
+            <div className="relative z-10">
+              <ResultsDashboard answers={answers} onRetake={handleRetake} />
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {showIncompleteModal ? (
+        <div className="pointer-events-auto">
+          <IncompleteAnswersModal
+            missedCount={missedCount}
+            onGoBack={handleGoBack}
+            onCalculateAnyway={handleCalculateAnyway}
+          />
         </div>
-      </main>
+      ) : null}
     </div>
   );
 }
